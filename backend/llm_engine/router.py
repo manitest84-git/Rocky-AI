@@ -79,7 +79,7 @@ class LLMRouter:
 
     def _get_system_failsafe_adapter(self) -> BaseLLMAdapter:
         """Ultimate fallback to local Ollama if all configured routes fail."""
-        ollama_url = os.getenv("OLLAMA_BASE_URL", "http://ollama:11434")
+        ollama_url = os.getenv("OLLAMA_BASE_URL", "http://100.125.118.104:11434")
         ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
         return OllamaNativeAdapter(
             name="Emergency Local Ollama Failsafe",

@@ -21,7 +21,7 @@ class MemoryManager:
                 "provider": "ollama",
                 "config": {
                     "model": os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b"),
-                    "ollama_base_url": os.getenv("OLLAMA_BASE_URL", "http://ollama:11434")
+                    "ollama_base_url": os.getenv("OLLAMA_BASE_URL", "http://100.125.118.104:11434")
                 }
             }
             config = {
@@ -52,7 +52,7 @@ class MemoryManager:
 
             p_type = route.get("primary_provider_type", "ollama")
             model = route.get("primary_model") or os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
-            base_url = route.get("primary_base_url", os.getenv("OLLAMA_BASE_URL", "http://ollama:11434"))
+            base_url = route.get("primary_base_url", os.getenv("OLLAMA_BASE_URL", "http://100.125.118.104:11434"))
             api_key = route.get("primary_api_key")
 
             if p_type == "ollama":

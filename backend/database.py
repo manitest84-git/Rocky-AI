@@ -68,7 +68,7 @@ async def get_pg_pool() -> asyncpg.Pool:
 async def seed_default_llm_configuration(conn):
     """Seed system default Local Ollama provider and map 8 default feature routes if empty."""
     provider_count = await conn.fetchval("SELECT COUNT(*) FROM llm_providers;")
-    ollama_url = os.getenv("OLLAMA_BASE_URL", "http://ollama:11434")
+    ollama_url = os.getenv("OLLAMA_BASE_URL", "http://100.125.118.104:11434")
     ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
 
     if provider_count == 0:

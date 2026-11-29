@@ -53,9 +53,9 @@ const PROVIDER_PRESETS: Record<string, { name: string; defaultUrl: string; defau
   },
   ollama: {
     name: 'Local Ollama',
-    defaultUrl: 'http://ollama:11434',
+    defaultUrl: 'http://100.125.118.104:11434',
     defaultModel: 'qwen2.5:1.5b',
-    hint: 'Self-hosted Ollama container or local GPU server',
+    hint: 'Self-hosted Ollama instance on local machine via Tailscale',
   },
   openai: {
     name: 'OpenAI Production',

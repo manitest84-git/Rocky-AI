@@ -208,7 +208,7 @@ async def fetch_voice_llm_config() -> dict:
     return {
         "provider_name": "Local Ollama Default",
         "provider_type": "ollama",
-        "base_url": os.getenv("OLLAMA_BASE_URL", "http://ollama:11434"),
+        "base_url": os.getenv("OLLAMA_BASE_URL", "http://100.125.118.104:11434"),
         "model": os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b"),
         "api_key": None,
         "temperature": 0.7,
@@ -223,7 +223,7 @@ def build_livekit_llm_instance(config: dict):
     Supports Ollama, OpenAI, Groq, Anthropic, Gemini, OpenRouter, and custom endpoints.
     """
     p_type = config.get("provider_type", "ollama").lower()
-    base_url = config.get("base_url") or "http://ollama:11434"
+    base_url = config.get("base_url") or "http://100.125.118.104:11434"
     model = config.get("model") or os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
     api_key = config.get("api_key")
     temp = float(config.get("temperature", 0.7))
@@ -303,14 +303,14 @@ async def entrypoint(ctx: JobContext):
                 logger.error(f"Fallback voice LLM also failed: {e_fb}. Engaging emergency Ollama failsafe.")
                 llm_instance = openai.LLM.with_ollama(
                     model=os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b"),
-                    base_url=f"{os.getenv('OLLAMA_BASE_URL', 'http://ollama:11434').rstrip('/')}/v1",
+                    base_url=f"{os.getenv('OLLAMA_BASE_URL', 'http://100.125.118.104:11434').rstrip('/')}/v1",
                     temperature=0.7,
                 )
         else:
             logger.info("Engaging emergency Ollama failsafe for voice agent.")
             llm_instance = openai.LLM.with_ollama(
                 model=os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b"),
-                base_url=f"{os.getenv('OLLAMA_BASE_URL', 'http://ollama:11434').rstrip('/')}/v1",
+                base_url=f"{os.getenv('OLLAMA_BASE_URL', 'http://100.125.118.104:11434').rstrip('/')}/v1",
                 temperature=0.7,
             )
 

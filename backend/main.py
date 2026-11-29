@@ -1551,7 +1551,7 @@ async def get_voice_agent_routing():
         return {
             "provider_name": "Emergency Ollama",
             "provider_type": "ollama",
-            "base_url": os.getenv("OLLAMA_BASE_URL", "http://ollama:11434"),
+            "base_url": os.getenv("OLLAMA_BASE_URL", "http://100.125.118.104:11434"),
             "model": os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b"),
             "api_key": None,
             "temperature": 0.7,
