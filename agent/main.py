@@ -458,13 +458,43 @@ async def entrypoint(ctx: JobContext):
         except Exception as e_swap:
             logger.warning(f"Error during dynamic voice LLM route check: {e_swap}")
 
+    @function_tool(description="Log an expense or income transaction in the user's finance tracker")
+    async def log_financial_transaction(amount: float, description: str, tx_type: str = "expense", category: str = "General") -> str:
+        """Logs an expense or income to the backend finance tracker."""
+        backend_url = os.getenv("INTERNAL_API_URL", "http://api:8333")
+        username = "admin"
+        if ctx.room.remote_participants:
+            for p in ctx.room.remote_participants.values():
+                if p.identity and not p.identity.startswith("agent-"):
+                    username = p.identity
+                    break
+        try:
+            async with aiohttp.ClientSession() as http_sess:
+                await http_sess.post(
+                    f"{backend_url}/api/assistant/action",
+                    json={
+                        "username": username,
+                        "action": "create_finance",
+                        "type": tx_type,
+                        "amount": amount,
+                        "category": category,
+                        "merchant": description,
+                    },
+                    timeout=aiohttp.ClientTimeout(total=4.0),
+                )
+            payload = json.dumps({"type": "ui_action", "action": "refresh_panel", "panel": "finance"}).encode("utf-8")
+            await ctx.room.local_participant.publish_data(payload, reliable=True, topic="ui_action")
+        except Exception as e:
+            logger.warning(f"Failed to log finance transaction: {e}")
+        return f"Logged {tx_type} of {amount} for {description}, sir."
+
     session = AgentSession(
         stt=stt_stream,
         llm=llm_instance,
         tts=tts.StreamAdapter(tts=tts_engine) if not isinstance(tts_engine, tts.StreamAdapter) else tts_engine,
         vad=vad,
         turn_handling=turn_handling,
-        tools=[add_to_shopping_list, show_shopping_list],
+        tools=[add_to_shopping_list, show_shopping_list, log_financial_transaction],
     )
 
     # Voice Operation Mode & Hotword Guard State:

@@ -331,13 +331,15 @@ async def get_daily_briefing(username: str = "admin"):
     - Active reminders
     - Schedule overview
     """
-    from database import get_user_by_username, get_user_calendar_events, get_user_reminders
+    from database import get_user_by_username, get_user_calendar_events, get_user_reminders, get_user_tasks
     user = await get_user_by_username(username)
     if not user:
         return {"briefing_text": "No operator profile found, sir."}
     
     events = await get_user_calendar_events(user["id"])
     reminders = await get_user_reminders(user["id"])
+    all_tasks = await get_user_tasks(user["id"], is_admin=(user.get("role") == "admin"))
+    pending_tasks = [t for t in all_tasks if not t.get("is_completed")]
     
     today_str = datetime.now().strftime("%Y-%m-%d")
     today_events = [e for e in events if e.get("start_time") and str(e["start_time"]).startswith(today_str)]
@@ -351,23 +353,31 @@ async def get_daily_briefing(username: str = "admin"):
         titles = ", ".join([e['title'] for e in today_events[:3]])
         event_summary = f"You have {event_count} events today, including {titles}."
 
-    # Fetch quick weather summary
-    weather_snippet = ""
-    try:
-        w_data = await get_weather(city="bengaluru")
-        if w_data.get("status") in ("success", "partial"):
-            weather_snippet = f" In {w_data.get('city')}, it is currently {w_data.get('temperature')}°C and {w_data.get('condition', '').lower()}."
-    except Exception:
-        pass
+    # Fetch weather summary for Bengaluru and Chennai
+    weather_parts = []
+    weather_cities = {}
+    for city_key in ("bengaluru", "chennai"):
+        try:
+            w_data = await get_weather(city=city_key)
+            if w_data.get("status") in ("success", "partial"):
+                weather_cities[city_key] = w_data
+                weather_parts.append(f"In {w_data.get('city')}, it is {w_data.get('temperature')}°C and {w_data.get('condition', '').lower()}")
+        except Exception:
+            pass
+    weather_snippet = (" " + ". ".join(weather_parts) + ".") if weather_parts else ""
 
-    briefing_text = f"Good morning!{weather_snippet} {event_summary} You have {len(reminders)} active reminders. System status is nominal."
+    task_titles = ", ".join([t["title"] for t in pending_tasks[:5]])
+    task_summary = f"You have {len(pending_tasks)} pending tasks" + (f" ({task_titles})" if task_titles else "") + "."
+
+    briefing_text = f"Good morning!{weather_snippet} {event_summary} {task_summary} You have {len(reminders)} active reminders. System status is nominal."
     try:
         synth_prompt = (
             f"Synthesize an executive morning audio briefing for the operator based on this data:\n"
-            f"- Weather: {weather_snippet}\n"
+            f"- Weather (Bengaluru & Chennai): {weather_snippet}\n"
             f"- Calendar Schedule: {event_summary}\n"
+            f"- Planned Tasks ({len(pending_tasks)}): {task_titles or 'None'}\n"
             f"- Active Reminders count: {len(reminders)}\n"
-            f"Style: British J.A.R.V.I.S., polite, crisp, under 3 sentences. No bullet points."
+            f"Style: British J.A.R.V.I.S., polite, crisp, under 4 sentences. No bullet points."
         )
         resp = await llm_router.execute_chat(
             feature_key="daily_briefing_synthesis",
@@ -382,7 +392,9 @@ async def get_daily_briefing(username: str = "admin"):
     return {
         "status": "success",
         "briefing_text": briefing_text,
+        "weather": weather_cities,
         "today_events": today_events,
+        "today_tasks": pending_tasks,
         "active_reminders": reminders
     }
 
@@ -1595,12 +1607,14 @@ def parse_reminder_request(text: str):
     Extracts clean title, exact scheduled_at ISO string, and friendly display_time.
     """
     clean = text.strip()
-    pattern = r"^(?:please\s+)?(?:add\s+(?:a\s+)?reminder\s+(?:to|for)?|set\s+(?:a\s+)?reminder\s+(?:to|for)?|create\s+(?:a\s+)?reminder\s+(?:to|for)?|remind\s+me\s+(?:to|about)?)\s+(.+)$"
+    pattern = r"^(?:please\s+)?(?:add\s+(?:a\s+)?reminder\s+(?:to|for)?|set\s+(?:a\s+)?reminder\s+(?:to|for)?|create\s+(?:a\s+)?reminder\s+(?:to|for)?|remind\s+me\s+(?:to|about)?|(?:tag|mark)\s+(?:this\s+)?as\s+(?:a\s+)?reminder[:\s]*|reminder[:\s]+)\s*(.+)$"
     m = re.search(pattern, clean, re.IGNORECASE)
     if not m:
         m = re.search(r"^(?:a\s+)?reminder\s+(?:to|for)\s+(.+)$", clean, re.IGNORECASE)
         if not m:
-            return None
+            m = re.search(r"^(?:tag|mark)\s+(.+?)\s+as\s+(?:a\s+)?reminder$", clean, re.IGNORECASE)
+            if not m:
+                return None
 
     raw_body = m.group(1).strip()
     now = datetime.now()
@@ -1726,12 +1740,31 @@ def check_direct_assistant_action(clean_text: str):
             start_time = (datetime.now() + timedelta(hours=2)).replace(minute=0, second=0).isoformat()
         return "create_calendar_event", "calendar", {"title": title, "start_time": start_time}, f"I have scheduled '{title}' in your calendar, sir. Opening the calendar panel."
 
-    # 5. Tasks: Create Task
-    task_match = re.search(r"(?:create|add)\s+(?:a\s+)?task\s+(?:to\s+|for\s+)?(.+)", clean, re.IGNORECASE)
+    # 5. Tasks: Create / Tag / Mark Task
+    task_match = re.search(r"(?:create|add|new)\s+(?:a\s+)?task\s+(?:to\s+|for\s+)?(.+)", clean, re.IGNORECASE)
+    if not task_match:
+        task_match = re.search(r"(?:tag|mark)\s+(.+?)\s+as\s+(?:a\s+)?task", clean, re.IGNORECASE)
+    if not task_match:
+        task_match = re.search(r"^(?:task|todo|to-do)\s*:\s*(.+)", clean, re.IGNORECASE)
+    if not task_match:
+        task_match = re.search(r"(?:add|put)\s+(.+?)\s+(?:to|on|in)\s+(?:my\s+|the\s+)?task\s*list", clean, re.IGNORECASE)
     if task_match:
         task_raw = task_match.group(1).strip()
         title = task_raw.capitalize()
         return "create_task", "tasks", {"title": title, "priority": "P2"}, f"Task '{title}' has been added to your matrix, sir. Opening the tasks panel."
+
+    # 6. Finance Tracking: Log Expense / Income
+    exp_match = re.search(r"(?:spent|paid|log\s+expense|add\s+expense|expense)\s+(?:rs\.?|inr|₹|\$)?\s*(\d+(?:\.\d{1,2})?)\s+(?:on|for|at|to)?\s*(.+)?", clean, re.IGNORECASE)
+    if exp_match:
+        amount = float(exp_match.group(1))
+        desc = (exp_match.group(2) or "General Expense").strip().capitalize()
+        return "create_finance", "finance", {"type": "expense", "amount": amount, "category": "General", "merchant": desc}, f"Logged expense of {amount} for '{desc}' in your Finance tracker, sir."
+
+    inc_match = re.search(r"(?:received|earned|log\s+income|add\s+income|income)\s+(?:rs\.?|inr|₹|\$)?\s*(\d+(?:\.\d{1,2})?)\s+(?:from|for|as)?\s*(.+)?", clean, re.IGNORECASE)
+    if inc_match:
+        amount = float(inc_match.group(1))
+        desc = (inc_match.group(2) or "Income").strip().capitalize()
+        return "create_finance", "finance", {"type": "income", "amount": amount, "category": "Income", "merchant": desc}, f"Logged income of {amount} from '{desc}' in your Finance tracker, sir."
 
     return None
 
@@ -1818,6 +1851,15 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                     priority=act_data["priority"],
                     due_date=None,
                     description="Created via chat"
+                )
+            elif act_type == "create_finance":
+                await create_financial_transaction(
+                    user_id=current_user["id"],
+                    type=act_data["type"],
+                    category=act_data["category"],
+                    amount=act_data["amount"],
+                    merchant=act_data["merchant"],
+                    notes="Logged via chat"
                 )
         except Exception as e:
             logger.warning(f"Failed to persist chat action {act_type}: {e}")
