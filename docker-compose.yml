@@ -35,7 +35,9 @@ services:
     image: ollama/ollama:latest
     profiles: ["only_local"]
     ports:
-      - "127.0.0.1:${OLLAMA_PORT:-11435}:11434"
+      - "11434:11434"
+    environment:
+      - OLLAMA_HOST=0.0.0.0
     volumes:
       - ollama_models:/root/.ollama
     restart: unless-stopped
