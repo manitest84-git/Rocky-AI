@@ -1,8 +1,48 @@
 name: rocky
 
 services:
+  redis:
+    image: redis:7-alpine
+    profiles: ["only_vps"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  livekit-server:
+    image: livekit/livekit-server:latest
+    profiles: ["only_local"]
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+      - "3478:3478/udp"
+    environment:
+      - NODE_IP=${LIVEKIT_NODE_IP:-100.125.118.104}
+    volumes:
+      - ./livekit.yaml:/livekit.yaml
+    command: --config /livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-100.125.118.104}
+    # depends_on:
+    #   redis:
+    #     condition: service_healthy
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["only_local"]
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11435}:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+
   postgres:
     image: pgvector/pgvector:pg16
+    profiles: ["only_vps"]
     ports:
       - "127.0.0.1:5432:5432"
     environment:
@@ -22,6 +62,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    profiles: ["only_vps"]
     ports:
       - "127.0.0.1:8333:8333"
     env_file:
@@ -43,6 +84,7 @@ services:
     build:
       context: ./agent
       dockerfile: Dockerfile
+    profiles: ["only_vps"]
     env_file:
       - .env
     volumes:
@@ -58,6 +100,7 @@ services:
 
   gateway:
     image: nginx:alpine
+    profiles: ["only_vps"]
     ports:
       - "${GATEWAY_PORT:-3000}:80"
     volumes:
@@ -72,4 +115,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  ollama_models:
   postgres_data:
