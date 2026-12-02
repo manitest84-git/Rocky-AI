@@ -102,11 +102,12 @@ services:
     image: nginx:alpine
     profiles: ["only_vps"]
     ports:
-      - "${GATEWAY_PORT:-3000}:80"
+      - "${GATEWAY_PORT:-3000}:443"
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./gateway/html:/usr/share/nginx/html:ro
       - ./frontend/out:/var/www/frontend:ro
+      - /etc/nginx/certs:/etc/nginx/certs:ro      
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
