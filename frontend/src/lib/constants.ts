@@ -16,7 +16,7 @@ export const PALETTE = {
   glass: 'rgba(0, 240, 255, 0.05)',
 };
 
-export const DEFAULT_SERVER_HOST = 'workflow.mmani.cloud:3000';
+export const DEFAULT_SERVER_HOST = 'workflow.mmani.cloud';
 export const DEFAULT_TAILSCALE_HOST = '100.125.118.104';
 export const DEFAULT_LAN_HOST = '192.168.0.111';
 
@@ -67,6 +67,9 @@ export const getApiUrl = (): string => {
     }
     const isPrivateIp = /^(127\.|10\.|192\.168\.|100\.|localhost$)/.test(cleanHost);
     const proto = isPrivateIp ? 'http:' : 'https:';
+    if (!targetHost.includes(':') && proto === 'https:') {
+      return `${proto}//${cleanHost}`;
+    }
     return `${proto}//${cleanHost}:${port}`;
   }
   return process.env.NEXT_PUBLIC_API_URL || `https://${DEFAULT_SERVER_HOST}`;
@@ -93,6 +96,9 @@ export const getLiveKitUrl = (): string => {
     }
     const isPrivateIp = /^(127\.|10\.|192\.168\.|100\.|localhost$)/.test(cleanHost);
     const wsProto = isPrivateIp ? 'ws:' : 'wss:';
+    if (!targetHost.includes(':') && wsProto === 'wss:') {
+      return `${wsProto}//${cleanHost}`;
+    }
     return `${wsProto}//${cleanHost}:${port}`;
   }
   return process.env.NEXT_PUBLIC_LIVEKIT_URL || `wss://${DEFAULT_SERVER_HOST}`;
