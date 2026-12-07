@@ -15,20 +15,20 @@ services:
 
   livekit-server:
     image: livekit/livekit-server:latest
-    profiles: ["only_local"]
+    profiles: ["only_vps"]
     ports:
-      - "7880:7880"
+      - "127.0.0.1:7880:7880"
       - "7881:7881"
       - "7882:7882/udp"
       - "3478:3478/udp"
     environment:
-      - NODE_IP=${LIVEKIT_NODE_IP:-100.125.118.104}
+      - NODE_IP=${LIVEKIT_NODE_IP:-72.61.112.71}
     volumes:
       - ./livekit.yaml:/livekit.yaml
-    command: --config /livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-100.125.118.104}
-    # depends_on:
-    #   redis:
-    #     condition: service_healthy
+    command: --config /livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-72.61.112.71}
+    depends_on:
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   ollama:
@@ -70,9 +70,9 @@ services:
     env_file:
       - .env
     environment:
-      # Ollama & LiveKit run on local machine via Tailscale
+      # Ollama runs on local machine via Tailscale; LiveKit runs on VPS
       - OLLAMA_BASE_URL=http://100.125.118.104:11434
-      - LIVEKIT_URL=ws://100.125.118.104:7880
+      - LIVEKIT_URL=ws://livekit-server:7880
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -92,8 +92,8 @@ services:
     volumes:
       - ./agent:/app
     environment:
-      # Ollama & LiveKit run on local machine via Tailscale
-      - LIVEKIT_URL=ws://100.125.118.104:7880
+      # Ollama & Piper run on local machine via Tailscale; LiveKit runs on VPS
+      - LIVEKIT_URL=ws://livekit-server:7880
       - OLLAMA_BASE_URL=http://100.125.118.104:11434
       - PIPER_TTS_URL=http://100.125.118.104:5000
     depends_on:

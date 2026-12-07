@@ -2,15 +2,15 @@ port: 7880
 rtc:
   udp_port: 7882
   tcp_port: 7881
-  # LiveKit runs on local machine — use Tailscale IP for ICE candidates
-  node_ip: "100.125.118.104"
-  use_external_ip: false
+  use_external_ip: true
 turn:
   enabled: true
   domain: "workflow.mmani.cloud"
   udp_port: 3478
 keys:
   devkey: "secret"
+redis:
+  address: redis:6379
 logging:
   level: info
 room:
