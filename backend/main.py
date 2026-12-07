@@ -1614,7 +1614,13 @@ def parse_reminder_request(text: str):
         if not m:
             m = re.search(r"^(?:tag|mark)\s+(.+?)\s+as\s+(?:a\s+)?reminder$", clean, re.IGNORECASE)
             if not m:
-                return None
+                # 7. Date & Time Query
+    if re.search(r"\b(?:what(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:date|time|day)|current\s+(?:date|time)|today'?s\s+date)\b", clean, re.IGNORECASE):
+        ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+        formatted = ist_now.strftime("%A, %B %d, %Y at %I:%M %p IST")
+        return "date_time", "chat", {"datetime": formatted}, f"Today is {formatted}, sir."
+
+    return None
 
     raw_body = m.group(1).strip()
     now = datetime.now()
@@ -1766,6 +1772,12 @@ def check_direct_assistant_action(clean_text: str):
         desc = (inc_match.group(2) or "Income").strip().capitalize()
         return "create_finance", "finance", {"type": "income", "amount": amount, "category": "Income", "merchant": desc}, f"Logged income of {amount} from '{desc}' in your Finance tracker, sir."
 
+    # 7. Date & Time Query
+    if re.search(r"\b(?:what(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:date|time|day)|current\s+(?:date|time)|today'?s\s+date)\b", clean, re.IGNORECASE):
+        ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+        formatted = ist_now.strftime("%A, %B %d, %Y at %I:%M %p IST")
+        return "date_time", "chat", {"datetime": formatted}, f"Today is {formatted}, sir."
+
     return None
 
 
@@ -1873,7 +1885,9 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
 
         return StreamingResponse(action_stream(), media_type="text/event-stream")
 
-    messages = [{"role": msg["role"], "content": msg["content"]} for msg in past_history]
+    ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    sys_time_msg = {"role": "system", "content": f"Current date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}."}
+    messages = [sys_time_msg] + [{"role": msg["role"], "content": msg["content"]} for msg in past_history]
     messages.append({"role": "user", "content": request.message})
 
     async def generate():
