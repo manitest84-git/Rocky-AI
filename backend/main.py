@@ -1614,13 +1614,7 @@ def parse_reminder_request(text: str):
         if not m:
             m = re.search(r"^(?:tag|mark)\s+(.+?)\s+as\s+(?:a\s+)?reminder$", clean, re.IGNORECASE)
             if not m:
-                # 7. Date & Time Query
-    if re.search(r"\b(?:what(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:date|time|day)|current\s+(?:date|time)|today'?s\s+date)\b", clean, re.IGNORECASE):
-        ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-        formatted = ist_now.strftime("%A, %B %d, %Y at %I:%M %p IST")
-        return "date_time", "chat", {"datetime": formatted}, f"Today is {formatted}, sir."
-
-    return None
+                return None
 
     raw_body = m.group(1).strip()
     now = datetime.now()
