@@ -908,8 +908,6 @@ export const JarvisInterface = () => {
               peerConnectionTimeout: 30000,
               rtcConfig: {
                 iceServers: [
-                  { urls: 'turn:workflow.mmani.cloud:3478', username: 'rocky', credential: 'rocky_turn_secret' },
-                  { urls: 'turn:workflow.mmani.cloud:3478?transport=tcp', username: 'rocky', credential: 'rocky_turn_secret' },
                   { urls: 'stun:stun.l.google.com:19302' },
                   { urls: 'stun:stun1.l.google.com:19302' },
                   { urls: 'stun:stun.cloudflare.com:3478' },
