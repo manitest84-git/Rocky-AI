@@ -142,14 +142,11 @@ export const CircularVisualizer = ({
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.globalAlpha = currentAlpha;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 6;
         ctx.fill();
       });
 
       ctx.globalAlpha = 1.0;
-      ctx.shadowBlur = 0;
-      animId = requestAnimationFrame(render);
+      animId = requestAnimationFrame(() => setTimeout(render, 42));
     };
 
     render();

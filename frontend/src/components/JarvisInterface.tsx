@@ -902,7 +902,7 @@ export const JarvisInterface = () => {
             serverUrl={serverUrl} 
             token={token} 
             connect={true} 
-            audio={audioConfig}
+            audio={conversationMode === 'continuous' ? audioConfig : false}
             connectOptions={{
               autoSubscribe: true,
               peerConnectionTimeout: 30000,
