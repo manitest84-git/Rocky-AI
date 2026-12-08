@@ -1942,7 +1942,7 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                     f"https://news.google.com/rss/search?q={topic}+when:1d&hl=en-IN&gl=IN&ceid=IN:en"
                     if topic else "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en"
                 )
-                async with httpx.AsyncClient(timeout=5.0) as client:
+                async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as client:
                     r = await client.get(rss_url)
                     root = ET.fromstring(r.text)
                     items = root.findall(".//item")[:5]
@@ -1953,7 +1953,7 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                         if headlines else f"Unable to fetch live {label}news headlines right now, sir."
                     )
             elif act_type == "web_search":
-                async with httpx.AsyncClient(timeout=5.0) as client:
+                async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as client:
                     r = await client.get("https://api.duckduckgo.com/", params={"q": act_data["query"], "format": "json", "no_html": 1})
                     ddg = r.json()
                     ans = ddg.get("AbstractText") or ddg.get("Answer") or f"I couldn't find an instant summary for '{act_data['query']}', sir."
