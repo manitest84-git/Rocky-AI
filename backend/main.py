@@ -353,31 +353,48 @@ async def get_daily_briefing(username: str = "admin"):
         titles = ", ".join([e['title'] for e in today_events[:3]])
         event_summary = f"You have {event_count} events today, including {titles}."
 
-    # Fetch weather summary for Bengaluru and Chennai
+    ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    hour = ist_now.hour
+    tod = "morning" if hour < 12 else ("afternoon" if hour < 17 else "evening")
+    day_date_str = ist_now.strftime("%A, %B %d")
+
+    # Fetch weather summary for Bengaluru and Chennai (2s timeout each)
     weather_parts = []
     weather_cities = {}
     for city_key in ("bengaluru", "chennai"):
         try:
-            w_data = await get_weather(city=city_key)
+            w_data = await asyncio.wait_for(get_weather(city=city_key), timeout=2.0)
             if w_data.get("status") in ("success", "partial"):
                 weather_cities[city_key] = w_data
-                weather_parts.append(f"In {w_data.get('city')}, it is {w_data.get('temperature')}°C and {w_data.get('condition', '').lower()}")
+                temp = w_data.get("temperature")
+                cond = w_data.get("condition", "").lower()
+                weather_parts.append(f"In {w_data.get('city')}, it is {temp} degrees and {cond}")
         except Exception:
             pass
-    weather_snippet = (" " + ". ".join(weather_parts) + ".") if weather_parts else ""
+    weather_snippet = (". ".join(weather_parts) + ".") if weather_parts else "Weather data is temporarily unavailable."
 
-    task_titles = ", ".join([t["title"] for t in pending_tasks[:5]])
-    task_summary = f"You have {len(pending_tasks)} pending tasks" + (f" ({task_titles})" if task_titles else "") + "."
+    task_titles = ", ".join([t["title"] for t in pending_tasks[:4]])
+    task_summary = (
+        f"You have {len(pending_tasks)} pending tasks, including {task_titles}."
+        if pending_tasks else "Your task list is completely clear."
+    )
 
-    briefing_text = f"Good morning!{weather_snippet} {event_summary} {task_summary} You have {len(reminders)} active reminders. System status is nominal."
+    briefing_text = (
+        f"Good {tod}, {username.capitalize()}. Today is {day_date_str}. "
+        f"On the weather front, {weather_snippet} "
+        f"{task_summary} {event_summary} You have {len(reminders)} active reminders. "
+        f"Shall I prioritize any of these for you?"
+    )
     try:
         synth_prompt = (
-            f"Synthesize an executive morning audio briefing for the operator based on this data:\n"
-            f"- Weather (Bengaluru & Chennai): {weather_snippet}\n"
-            f"- Calendar Schedule: {event_summary}\n"
-            f"- Planned Tasks ({len(pending_tasks)}): {task_titles or 'None'}\n"
-            f"- Active Reminders count: {len(reminders)}\n"
-            f"Style: British J.A.R.V.I.S., polite, crisp, under 4 sentences. No bullet points."
+            "Role: You are Rocky, Mani's personal AI assistant. Speak with calm British-inspired composure, warmth, and subtle wit.\n"
+            "Deliver a concise spoken daily briefing in this exact sequence:\n"
+            f"1. GREETING: Good {tod}, {username.capitalize()}, today is {day_date_str}.\n"
+            f"2. WEATHER: {weather_snippet}\n"
+            f"3. PENDING TASKS ({len(pending_tasks)}): {task_titles or 'None'}\n"
+            f"4. SCHEDULE & REMINDERS: {event_summary} Active reminders: {len(reminders)}.\n"
+            "5. CLOSING: End with one brief natural line offering next-step help.\n"
+            "Rules: Plain conversational sentences only. No markdown (*, #, _), no bullet points, write 'degrees' instead of '°C'."
         )
         resp = await llm_router.execute_chat(
             feature_key="daily_briefing_synthesis",
@@ -385,7 +402,7 @@ async def get_daily_briefing(username: str = "admin"):
             stream=False,
         )
         if resp.content and len(resp.content.strip()) > 10:
-            briefing_text = resp.content.strip()
+            briefing_text = resp.content.strip().replace("*", "").replace("#", "")
     except Exception as e:
         logger.warning(f"Daily briefing LLM synthesis fallback: {e}")
 
@@ -1753,7 +1770,11 @@ def check_direct_assistant_action(clean_text: str):
         title = task_raw.capitalize()
         return "create_task", "tasks", {"title": title, "priority": "P2"}, f"Task '{title}' has been added to your matrix, sir. Opening the tasks panel."
 
-    # 6. Finance Tracking: Log Expense / Income
+    # 6.5. Daily Summary / Briefing
+    if re.search(r"\b(?:daily\s+summary|daily\s+briefing|give\s+me\s+my\s+summary|brief\s+me|what\s+does\s+my\s+day\s+look\s+like|catch\s+me\s+up)\b", clean, re.IGNORECASE):
+        return "daily_summary", "chat", {}, ""
+
+    # 7. Finance Tracking: Log Expense / Income
     exp_match = re.search(r"(?:spent|paid|log\s+expense|add\s+expense|expense)\s+(?:rs\.?|inr|₹|\$)?\s*(\d+(?:\.\d{1,2})?)\s+(?:on|for|at|to)?\s*(.+)?", clean, re.IGNORECASE)
     if exp_match:
         amount = float(exp_match.group(1))
@@ -1858,6 +1879,9 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                     due_date=None,
                     description="Created via chat"
                 )
+            elif act_type == "daily_summary":
+                briefing = await get_daily_briefing(username=current_user["username"])
+                reply_text = briefing.get("briefing_text", "Unable to generate daily briefing right now, sir.")
             elif act_type == "create_finance":
                 await create_financial_transaction(
                     user_id=current_user["id"],

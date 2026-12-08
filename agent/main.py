@@ -488,13 +488,37 @@ async def entrypoint(ctx: JobContext):
             logger.warning(f"Failed to log finance transaction: {e}")
         return f"Logged {tx_type} of {amount} for {description}, sir."
 
+    @function_tool(description="Get the user's daily summary or briefing including weather, pending tasks, and calendar reminders")
+    async def get_daily_summary() -> str:
+        """Fetches the synthesized daily briefing from the backend."""
+        backend_url = os.getenv("INTERNAL_API_URL", "http://api:8333")
+        username = "admin"
+        if ctx.room.remote_participants:
+            for p in ctx.room.remote_participants.values():
+                if p.identity and not p.identity.startswith("agent-"):
+                    username = p.identity
+                    break
+        try:
+            async with aiohttp.ClientSession() as http_sess:
+                async with http_sess.get(
+                    f"{backend_url}/api/assistant/briefing",
+                    params={"username": username},
+                    timeout=aiohttp.ClientTimeout(total=6.0),
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        return data.get("briefing_text", "Unable to retrieve your daily summary, sir.")
+        except Exception as e:
+            logger.warning(f"Failed to fetch daily summary: {e}")
+        return "I am unable to reach the briefing service right now, sir."
+
     session = AgentSession(
         stt=stt_stream,
         llm=llm_instance,
         tts=tts.StreamAdapter(tts=tts_engine) if not isinstance(tts_engine, tts.StreamAdapter) else tts_engine,
         vad=vad,
         turn_handling=turn_handling,
-        tools=[add_to_shopping_list, show_shopping_list, log_financial_transaction],
+        tools=[add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary],
     )
 
     # Voice Operation Mode & Hotword Guard State:
