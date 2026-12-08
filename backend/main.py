@@ -1770,6 +1770,19 @@ def check_direct_assistant_action(clean_text: str):
         title = task_raw.capitalize()
         return "create_task", "tasks", {"title": title, "priority": "P2"}, f"Task '{title}' has been added to your matrix, sir. Opening the tasks panel."
 
+    # 5.5. Complete / Delete Tasks & Reminders
+    done_task = re.search(r"(?:mark|complete|finish|done)\s+(?:task\s+)?(.+?)(?:\s+as\s+(?:done|completed?))?$", clean, re.IGNORECASE)
+    if done_task and ("task" in clean or "done" in clean or "complete" in clean or "finish" in clean):
+        return "complete_task", "tasks", {"title": done_task.group(1).strip()}, f"Marked task '{done_task.group(1).strip()}' as completed, sir."
+
+    del_task = re.search(r"(?:delete|remove)\s+(?:the\s+)?task\s+(.+)", clean, re.IGNORECASE)
+    if del_task:
+        return "delete_task", "tasks", {"title": del_task.group(1).strip()}, f"Removed task '{del_task.group(1).strip()}', sir."
+
+    del_rem = re.search(r"(?:delete|remove|cancel)\s+(?:my\s+|the\s+)?reminder\s+(?:for\s+|to\s+)?(.+)", clean, re.IGNORECASE)
+    if del_rem:
+        return "delete_reminder", "calendar", {"title": del_rem.group(1).strip()}, f"Cancelled reminder '{del_rem.group(1).strip()}', sir."
+
     # 6.5. Daily Summary / Briefing
     if re.search(r"\b(?:daily\s+summary|daily\s+briefing|give\s+me\s+my\s+summary|brief\s+me|what\s+does\s+my\s+day\s+look\s+like|catch\s+me\s+up)\b", clean, re.IGNORECASE):
         return "daily_summary", "chat", {}, ""
@@ -1786,6 +1799,21 @@ def check_direct_assistant_action(clean_text: str):
         amount = float(inc_match.group(1))
         desc = (inc_match.group(2) or "Income").strip().capitalize()
         return "create_finance", "finance", {"type": "income", "amount": amount, "category": "Income", "merchant": desc}, f"Logged income of {amount} from '{desc}' in your Finance tracker, sir."
+
+    # 7.5. Finance Queries & Summary
+    if re.search(r"\b(?:how\s+much\s+did\s+i\s+spend|finance\s+summary|spending\s+summary|budget\s+summary|total\s+expenses?)\b", clean, re.IGNORECASE):
+        return "finance_summary", "finance", {}, ""
+
+    # 8. Smart Home / IoT Control
+    iot_match = re.search(r"(?:turn|switch)\s+(on|off)\s+(?:the\s+)?(.+)", clean, re.IGNORECASE)
+    if iot_match:
+        state, device = iot_match.group(1).lower(), iot_match.group(2).strip()
+        return "smart_home_control", "smart_home", {"device": device, "state": state}, f"Turned {state} the {device}, sir."
+
+    # 9. Live Web Search
+    search_match = re.search(r"^(?:search\s+(?:the\s+web\s+)?for|google|look\s+up)\s+(.+)", clean, re.IGNORECASE)
+    if search_match:
+        return "web_search", "chat", {"query": search_match.group(1).strip()}, ""
 
     # 7. Date & Time Query
     if re.search(r"\b(?:what(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:date|time|day)|current\s+(?:date|time)|today'?s\s+date)\b", clean, re.IGNORECASE):
@@ -1882,6 +1910,31 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
             elif act_type == "daily_summary":
                 briefing = await get_daily_briefing(username=current_user["username"])
                 reply_text = briefing.get("briefing_text", "Unable to generate daily briefing right now, sir.")
+            elif act_type == "complete_task":
+                tasks = await get_user_tasks(current_user["id"])
+                target = act_data["title"].lower()
+                for t in tasks:
+                    if target in t.get("title", "").lower() and not t.get("is_completed"):
+                        await toggle_task_completion(t["id"], current_user["id"])
+                        break
+            elif act_type == "delete_task":
+                tasks = await get_user_tasks(current_user["id"])
+                target = act_data["title"].lower()
+                for t in tasks:
+                    if target in t.get("title", "").lower():
+                        await delete_task(t["id"], current_user["id"])
+                        break
+            elif act_type == "finance_summary":
+                txs = await get_user_financial_transactions(current_user["id"])
+                total_exp = sum(float(x.get("amount", 0)) for x in txs if x.get("type") == "expense")
+                total_inc = sum(float(x.get("amount", 0)) for x in txs if x.get("type") == "income")
+                reply_text = f"Your total recorded expenses are {total_exp:.2f} and income is {total_inc:.2f}, sir."
+            elif act_type == "web_search":
+                async with httpx.AsyncClient(timeout=5.0) as client:
+                    r = await client.get("https://api.duckduckgo.com/", params={"q": act_data["query"], "format": "json", "no_html": 1})
+                    ddg = r.json()
+                    ans = ddg.get("AbstractText") or ddg.get("Answer") or f"I couldn't find an instant summary for '{act_data['query']}', sir."
+                    reply_text = ans
             elif act_type == "create_finance":
                 await create_financial_transaction(
                     user_id=current_user["id"],

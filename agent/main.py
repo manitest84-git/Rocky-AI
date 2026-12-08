@@ -512,13 +512,40 @@ async def entrypoint(ctx: JobContext):
             logger.warning(f"Failed to fetch daily summary: {e}")
         return "I am unable to reach the briefing service right now, sir."
 
+    @function_tool(description="Search the web for real-time information")
+    async def web_search(query: str) -> str:
+        """Performs a live DuckDuckGo instant answer search."""
+        try:
+            async with aiohttp.ClientSession() as http_sess:
+                async with http_sess.get(
+                    "https://api.duckduckgo.com/",
+                    params={"q": query, "format": "json", "no_html": 1},
+                    timeout=aiohttp.ClientTimeout(total=5.0),
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json(content_type=None)
+                        return data.get("AbstractText") or data.get("Answer") or f"No instant results found for {query}, sir."
+        except Exception as e:
+            logger.warning(f"Web search failed: {e}")
+        return f"Unable to complete web search for {query} right now, sir."
+
+    @function_tool(description="Control a smart home or IoT device (turn on or off)")
+    async def control_smart_home(device: str, state: str = "on") -> str:
+        """Broadcasts a smart home device control event to the HUD."""
+        try:
+            payload = json.dumps({"type": "ui_action", "action": "smart_home_control", "panel": "smart_home", "device": device, "state": state}).encode("utf-8")
+            await ctx.room.local_participant.publish_data(payload, reliable=True, topic="ui_action")
+        except Exception as e:
+            logger.warning(f"Smart home control error: {e}")
+        return f"Turned {state} the {device}, sir."
+
     session = AgentSession(
         stt=stt_stream,
         llm=llm_instance,
         tts=tts.StreamAdapter(tts=tts_engine) if not isinstance(tts_engine, tts.StreamAdapter) else tts_engine,
         vad=vad,
         turn_handling=turn_handling,
-        tools=[add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary],
+        tools=[add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary, web_search, control_smart_home],
     )
 
     # Voice Operation Mode & Hotword Guard State:
