@@ -1815,9 +1815,11 @@ def check_direct_assistant_action(clean_text: str):
     if search_match:
         return "web_search", "chat", {"query": search_match.group(1).strip()}, ""
 
-    # 9.5. Live News
+    # 9.5. Live News (with optional category/topic)
     if re.search(r"\b(?:recent\s+news|latest\s+news|today'?s\s+news|top\s+news|news\s+headlines?|what'?s\s+in\s+the\s+news)\b", clean, re.IGNORECASE):
-        return "live_news", "chat", {}, ""
+        cat_match = re.search(r"\b(?:in|about|on|for)\s+(?:the\s+)?([a-zA-Z]+)\s+(?:category|news|topic)?\b", clean, re.IGNORECASE)
+        topic = cat_match.group(1).strip() if cat_match and cat_match.group(1).lower() not in ("last", "past", "the", "recent", "latest") else ""
+        return "live_news", "chat", {"topic": topic}, ""
 
     # 7. Date & Time Query
     if re.search(r"\b(?:what(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:date|time|day)|current\s+(?:date|time)|today'?s\s+date)\b", clean, re.IGNORECASE):
@@ -1935,14 +1937,20 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                 reply_text = f"Your total recorded expenses are {total_exp:.2f} and income is {total_inc:.2f}, sir."
             elif act_type == "live_news":
                 import xml.etree.ElementTree as ET
+                topic = act_data.get("topic", "")
+                rss_url = (
+                    f"https://news.google.com/rss/search?q={topic}+when:1d&hl=en-IN&gl=IN&ceid=IN:en"
+                    if topic else "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en"
+                )
                 async with httpx.AsyncClient(timeout=5.0) as client:
-                    r = await client.get("https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en")
+                    r = await client.get(rss_url)
                     root = ET.fromstring(r.text)
                     items = root.findall(".//item")[:5]
                     headlines = [item.findtext("title") for item in items if item.findtext("title")]
+                    label = f"{topic} " if topic else ""
                     reply_text = (
-                        "Here are the latest headlines:\n" + "\n".join(f"- {h}" for h in headlines)
-                        if headlines else "Unable to fetch live news headlines right now, sir."
+                        f"Here are the latest {label}headlines:\n" + "\n".join(f"- {h}" for h in headlines)
+                        if headlines else f"Unable to fetch live {label}news headlines right now, sir."
                     )
             elif act_type == "web_search":
                 async with httpx.AsyncClient(timeout=5.0) as client:
