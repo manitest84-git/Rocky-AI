@@ -1815,6 +1815,10 @@ def check_direct_assistant_action(clean_text: str):
     if search_match:
         return "web_search", "chat", {"query": search_match.group(1).strip()}, ""
 
+    # 9.5. Live News
+    if re.search(r"\b(?:recent\s+news|latest\s+news|today'?s\s+news|top\s+news|news\s+headlines?|what'?s\s+in\s+the\s+news)\b", clean, re.IGNORECASE):
+        return "live_news", "chat", {}, ""
+
     # 7. Date & Time Query
     if re.search(r"\b(?:what(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:date|time|day)|current\s+(?:date|time)|today'?s\s+date)\b", clean, re.IGNORECASE):
         ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
@@ -1929,6 +1933,17 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                 total_exp = sum(float(x.get("amount", 0)) for x in txs if x.get("type") == "expense")
                 total_inc = sum(float(x.get("amount", 0)) for x in txs if x.get("type") == "income")
                 reply_text = f"Your total recorded expenses are {total_exp:.2f} and income is {total_inc:.2f}, sir."
+            elif act_type == "live_news":
+                import xml.etree.ElementTree as ET
+                async with httpx.AsyncClient(timeout=5.0) as client:
+                    r = await client.get("https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en")
+                    root = ET.fromstring(r.text)
+                    items = root.findall(".//item")[:5]
+                    headlines = [item.findtext("title") for item in items if item.findtext("title")]
+                    reply_text = (
+                        "Here are the latest headlines:\n" + "\n".join(f"- {h}" for h in headlines)
+                        if headlines else "Unable to fetch live news headlines right now, sir."
+                    )
             elif act_type == "web_search":
                 async with httpx.AsyncClient(timeout=5.0) as client:
                     r = await client.get("https://api.duckduckgo.com/", params={"q": act_data["query"], "format": "json", "no_html": 1})
