@@ -1980,7 +1980,7 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
         return StreamingResponse(action_stream(), media_type="text/event-stream")
 
     ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    sys_time_msg = {"role": "system", "content": f"Current date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}."}
+    sys_time_msg = {"role": "system", "content": f"/no_think\nCurrent date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}."}
     messages = [sys_time_msg] + [{"role": msg["role"], "content": msg["content"]} for msg in past_history]
     messages.append({"role": "user", "content": request.message})
 
