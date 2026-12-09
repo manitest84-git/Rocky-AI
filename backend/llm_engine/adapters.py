@@ -215,6 +215,7 @@ class OllamaNativeAdapter(BaseLLMAdapter):
             "model": request.model or self.default_model,
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
             "stream": False,
+            "think": False,
             "options": {"temperature": request.temperature},
         }
         if request.max_tokens:
@@ -239,6 +240,7 @@ class OllamaNativeAdapter(BaseLLMAdapter):
             "model": request.model or self.default_model,
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
             "stream": True,
+            "think": False,
             "options": {"temperature": request.temperature},
         }
         if request.max_tokens:

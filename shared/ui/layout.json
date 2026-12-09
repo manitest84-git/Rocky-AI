@@ -1,0 +1,30 @@
+{
+  "grid_base_px": 8,
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 16,
+    "lg": 24,
+    "xl": 32,
+    "2xl": 48
+  },
+  "breakpoints": {
+    "mobile_max_px": 767,
+    "tablet_min_px": 768,
+    "desktop_min_px": 1024
+  },
+  "safe_area": {
+    "top": "env(safe-area-inset-top)",
+    "bottom": "env(safe-area-inset-bottom)",
+    "left": "env(safe-area-inset-left)",
+    "right": "env(safe-area-inset-right)"
+  },
+  "font_sizes_px": {
+    "xs": 12,
+    "sm": 14,
+    "base": 16,
+    "lg": 18,
+    "xl": 20,
+    "2xl": 24
+  }
+}
