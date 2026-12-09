@@ -1816,7 +1816,7 @@ def check_direct_assistant_action(clean_text: str):
         return "web_search", "chat", {"query": search_match.group(1).strip()}, ""
 
     # 9.5. Live News (with optional category/topic)
-    if re.search(r"\b(?:recent\s+news|latest\s+news|today'?s\s+news|top\s+news|news\s+headlines?|what'?s\s+in\s+the\s+news)\b", clean, re.IGNORECASE):
+    if re.search(r"\b(?:recent\s+news|latest\s+news|today'?s\s+news|top\s+news|news\s+updates?|new\s+updates?.*news|google\s+news|news\s+headlines?|what'?s\s+in\s+the\s+news)\b", clean, re.IGNORECASE):
         cat_match = re.search(r"\b(?:in|about|on|for)\s+(?:the\s+)?([a-zA-Z]+)\s+(?:category|news|topic)?\b", clean, re.IGNORECASE)
         topic = cat_match.group(1).strip() if cat_match and cat_match.group(1).lower() not in ("last", "past", "the", "recent", "latest") else ""
         return "live_news", "chat", {"topic": topic}, ""
