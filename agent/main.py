@@ -667,7 +667,8 @@ async def entrypoint(ctx: JobContext):
     await session.start(
         room=ctx.room,
         agent=Agent(
-            instructions="""You are Rocky, a sophisticated, context-aware personal AI assistant with the demeanor and wit of J.A.R.V.I.S.
+            instructions="""/no_think
+You are Rocky, a sophisticated, context-aware personal AI assistant with the demeanor and wit of J.A.R.V.I.S.
 Be concise, intelligent, witty, and warmly helpful. Never use markdown formatting in spoken voice responses.
 
 MULTILINGUAL CAPABILITIES & ANTI-LOOP RULES:
