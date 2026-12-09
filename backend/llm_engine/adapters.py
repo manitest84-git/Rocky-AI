@@ -216,7 +216,8 @@ class OllamaNativeAdapter(BaseLLMAdapter):
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
             "stream": False,
             "think": False,
-            "options": {"temperature": request.temperature},
+            "keep_alive": "30m",
+            "options": {"temperature": request.temperature, "num_ctx": 2048},
         }
         if request.max_tokens:
             payload["options"]["num_predict"] = request.max_tokens
@@ -241,7 +242,8 @@ class OllamaNativeAdapter(BaseLLMAdapter):
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
             "stream": True,
             "think": False,
-            "options": {"temperature": request.temperature},
+            "keep_alive": "30m",
+            "options": {"temperature": request.temperature, "num_ctx": 2048},
         }
         if request.max_tokens:
             payload["options"]["num_predict"] = request.max_tokens
