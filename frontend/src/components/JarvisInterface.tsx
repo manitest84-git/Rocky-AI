@@ -612,6 +612,17 @@ export const JarvisInterface = () => {
   const isConnected = connectionState === ConnectionState.Connected;
   const isConnecting = connectionState === ConnectionState.Connecting;
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    import('@/lib/notifications').then(({ requestNotificationPermission, pollDueNotifications }) => {
+      requestNotificationPermission().then(() => {
+        pollDueNotifications();
+      });
+      const timer = setInterval(pollDueNotifications, 60000);
+      return () => clearInterval(timer);
+    });
+  }, [isAuthenticated]);
+
   // Stable callbacks for LiveKitRoom lifecycle to prevent reconnect churn on re-renders
   const handleRoomConnected = useCallback(() => {
     setConnectionState(ConnectionState.Connected);

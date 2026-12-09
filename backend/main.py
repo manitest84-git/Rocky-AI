@@ -323,6 +323,55 @@ async def purge_all_memories(current_user: dict = Depends(get_current_user)):
     return {"status": "success", "message": "All user memories purged."}
 
 # Daily Morning Voice Briefing Endpoint
+@app.get("/api/notifications/due")
+async def get_due_notifications(current_user: dict = Depends(get_current_user)):
+    """Return due reminders, pending tasks, and upcoming financial subscription alerts."""
+    uid = current_user["id"]
+    now_ist = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    alerts = []
+
+    try:
+        reminders = await get_user_reminders(uid)
+        for r in reminders:
+            sched = r.get("scheduled_at")
+            if sched and not r.get("is_completed"):
+                alerts.append({
+                    "id": f"rem-{r['id']}",
+                    "type": "reminder",
+                    "title": f"Reminder: {r.get('title', 'Alert')}",
+                    "body": f"Scheduled for {sched}",
+                })
+    except Exception:
+        pass
+
+    try:
+        tasks = await get_user_tasks(uid)
+        for t in tasks:
+            if not t.get("is_completed") and t.get("priority") in ("P1", "P2"):
+                alerts.append({
+                    "id": f"task-{t['id']}",
+                    "type": "task",
+                    "title": f"Task ({t.get('priority', 'P2')}): {t.get('title', '')}",
+                    "body": t.get("due_date") or "Pending action item",
+                })
+    except Exception:
+        pass
+
+    try:
+        subs = await get_user_subscriptions(uid) if "get_user_subscriptions" in globals() else []
+        for s in subs:
+            alerts.append({
+                "id": f"fin-{s.get('id')}",
+                "type": "finance",
+                "title": f"Payment Alert: {s.get('name', 'Subscription')}",
+                "body": f"Amount: {s.get('amount', '')}",
+            })
+    except Exception:
+        pass
+
+    return {"timestamp": now_ist.isoformat(), "alerts": alerts}
+
+
 @app.get("/api/assistant/briefing")
 async def get_daily_briefing(username: str = "admin"):
     """
@@ -1937,11 +1986,8 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                 reply_text = f"Your total recorded expenses are {total_exp:.2f} and income is {total_inc:.2f}, sir."
             elif act_type == "live_news":
                 import xml.etree.ElementTree as ET
-                topic = act_data.get("topic", "")
-                rss_url = (
-                    f"https://news.google.com/rss/search?q={topic}+when:1d&hl=en-IN&gl=IN&ceid=IN:en"
-                    if topic else "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en"
-                )
+                topic = act_data.get("topic") or "India"
+                rss_url = f"https://news.google.com/rss/search?q={topic}+when:1d&hl=en-IN&gl=IN&ceid=IN:en"
                 async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as client:
                     r = await client.get(rss_url)
                     root = ET.fromstring(r.text)
