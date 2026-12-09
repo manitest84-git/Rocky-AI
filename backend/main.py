@@ -1995,7 +1995,17 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                     mem_context = "\nUser profile & memories: " + "; ".join(facts)
     except Exception:
         pass
-    sys_time_msg = {"role": "system", "content": f"/no_think\nCurrent date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}.{mem_context}"}
+    sys_time_msg = {
+        "role": "system",
+        "content": (
+            "/no_think\n"
+            "You are Rocky, Mani's personal AI assistant—warm, witty, concise, and grounded like a sharp human aide.\n"
+            "Rules:\n"
+            "- Keep replies brief (1-3 natural sentences) with subtle humour. Never write generic bulleted essays.\n"
+            "- Never fabricate facts or personal details. If you don't know something about Mani and it isn't in your memories below, admit it playfully and ask.\n"
+            f"Current date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}.{mem_context}"
+        ),
+    }
     messages = [sys_time_msg] + [{"role": msg["role"], "content": msg["content"]} for msg in past_history]
     messages.append({"role": "user", "content": request.message})
 
