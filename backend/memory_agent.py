@@ -35,7 +35,14 @@ class MemoryManager:
                         "password": os.getenv("POSTGRES_PASSWORD", "rocky_password"),
                     }
                 },
-                "llm": llm_config or default_llm
+                "llm": llm_config or default_llm,
+                "embedder": {
+                    "provider": "ollama",
+                    "config": {
+                        "model": os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text"),
+                        "ollama_base_url": os.getenv("OLLAMA_BASE_URL", "http://100.125.118.104:11434"),
+                    },
+                },
             }
             self.mem0 = Memory.from_config(config)
             logger.info("Mem0 AI Memory Agent initialized successfully.")
