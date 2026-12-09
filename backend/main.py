@@ -1980,7 +1980,22 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
         return StreamingResponse(action_stream(), media_type="text/event-stream")
 
     ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
-    sys_time_msg = {"role": "system", "content": f"/no_think\nCurrent date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}."}
+    mem_context = ""
+    try:
+        from memory_agent import memory_manager
+        if memory_manager.mem0:
+            mems = await asyncio.wait_for(
+                asyncio.to_thread(memory_manager.mem0.search, request.message, user_id=str(current_user["id"]), limit=3),
+                timeout=1.0,
+            )
+            results = mems.get("results", mems) if isinstance(mems, dict) else mems
+            if results:
+                facts = [m.get("memory", "") for m in results if isinstance(m, dict) and m.get("memory")]
+                if facts:
+                    mem_context = "\nUser profile & memories: " + "; ".join(facts)
+    except Exception:
+        pass
+    sys_time_msg = {"role": "system", "content": f"/no_think\nCurrent date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}.{mem_context}"}
     messages = [sys_time_msg] + [{"role": msg["role"], "content": msg["content"]} for msg in past_history]
     messages.append({"role": "user", "content": request.message})
 
@@ -2002,7 +2017,18 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                     yield f"event: token\ndata: {json.dumps({'content': chunk.content})}\n\n"
                 if chunk.is_done:
                     if full_response:
-                        await save_conversation_turn(current_user["id"], "assistant", "".join(full_response))
+                        reply_str = "".join(full_response)
+                        await save_conversation_turn(current_user["id"], "assistant", reply_str)
+                        try:
+                            from memory_agent import memory_manager
+                            if memory_manager.mem0:
+                                asyncio.create_task(asyncio.to_thread(
+                                    memory_manager.mem0.add,
+                                    [{"role": "user", "content": request.message}, {"role": "assistant", "content": reply_str}],
+                                    user_id=str(current_user["id"]),
+                                ))
+                        except Exception:
+                            pass
                     yield "event: done\ndata: {}\n\n"
                     return
             if full_response:
