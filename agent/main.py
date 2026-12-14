@@ -539,13 +539,35 @@ async def entrypoint(ctx: JobContext):
             logger.warning(f"Smart home control error: {e}")
         return f"Turned {state} the {device}, sir."
 
+    @function_tool(description="Delegate a local Mac Mini automation, OS check, or multi-step task to OpenClaw")
+    async def delegate_to_openclaw(task: str) -> str:
+        """Forwards a task to the OpenClaw gateway on the Mac Mini over Tailscale."""
+        oc_url = os.getenv("OPENCLAW_URL", "http://100.125.118.104:18789").rstrip("/")
+        oc_token = os.getenv("OPENCLAW_TOKEN", "")
+        headers = {"Authorization": f"Bearer {oc_token}"} if oc_token else {}
+        try:
+            async with aiohttp.ClientSession() as http_sess:
+                async with http_sess.post(
+                    f"{oc_url}/v1/chat/completions",
+                    headers=headers,
+                    json={"messages": [{"role": "user", "content": task}]},
+                    timeout=aiohttp.ClientTimeout(total=15.0),
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        return data.get("choices", [{}])[0].get("message", {}).get("content", "") or "OpenClaw completed the task, sir."
+                    return f"OpenClaw returned HTTP {resp.status}, sir."
+        except Exception as e:
+            logger.warning(f"OpenClaw delegation failed: {e}")
+        return "I could not reach OpenClaw on your Mac Mini right now, sir."
+
     session = AgentSession(
         stt=stt_stream,
         llm=llm_instance,
         tts=tts.StreamAdapter(tts=tts_engine) if not isinstance(tts_engine, tts.StreamAdapter) else tts_engine,
         vad=vad,
         turn_handling=turn_handling,
-        tools=[add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary, web_search, control_smart_home],
+        tools=[add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary, web_search, control_smart_home, delegate_to_openclaw],
     )
 
     # Voice Operation Mode & Hotword Guard State:

@@ -1870,6 +1870,11 @@ def check_direct_assistant_action(clean_text: str):
         topic = cat_match.group(1).strip() if cat_match and cat_match.group(1).lower() not in ("last", "past", "the", "recent", "latest") else ""
         return "live_news", "chat", {"topic": topic}, ""
 
+    # 10. OpenClaw Mac Mini Automation Dispatch
+    oc_match = re.search(r"^(?:ask\s+openclaw\s+(?:to\s+)?|openclaw\s*:\s*|run\s+on\s+mac\s*mini\s*:\s*|check\s+mac\s*mini\s+(?:for\s+)?)(.+)", clean, re.IGNORECASE)
+    if oc_match:
+        return "openclaw_dispatch", "chat", {"task": oc_match.group(1).strip()}, ""
+
     # 7. Date & Time Query
     if re.search(r"\b(?:what(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+)?(?:date|time|day)|current\s+(?:date|time)|today'?s\s+date)\b", clean, re.IGNORECASE):
         ist_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
@@ -1998,6 +2003,21 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                         f"Here are the latest {label}headlines:\n" + "\n".join(f"- {h}" for h in headlines)
                         if headlines else f"Unable to fetch live {label}news headlines right now, sir."
                     )
+            elif act_type == "openclaw_dispatch":
+                oc_url = os.getenv("OPENCLAW_URL", "http://100.125.118.104:18789").rstrip("/")
+                oc_token = os.getenv("OPENCLAW_TOKEN", "")
+                headers = {"Authorization": f"Bearer {oc_token}"} if oc_token else {}
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    r = await client.post(
+                        f"{oc_url}/v1/chat/completions",
+                        headers=headers,
+                        json={"messages": [{"role": "user", "content": act_data["task"]}]},
+                    )
+                    if r.status_code == 200:
+                        oc_data = r.json()
+                        reply_text = oc_data.get("choices", [{}])[0].get("message", {}).get("content", "") or "OpenClaw completed the task, sir."
+                    else:
+                        reply_text = f"OpenClaw returned HTTP {r.status_code}, sir."
             elif act_type == "web_search":
                 async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}) as client:
                     r = await client.get("https://api.duckduckgo.com/", params={"q": act_data["query"], "format": "json", "no_html": 1})
