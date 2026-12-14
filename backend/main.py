@@ -2007,7 +2007,7 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                 oc_url = os.getenv("OPENCLAW_URL", "http://100.125.118.104:18789").rstrip("/")
                 oc_token = os.getenv("OPENCLAW_TOKEN", "")
                 headers = {"Authorization": f"Bearer {oc_token}"} if oc_token else {}
-                async with httpx.AsyncClient(timeout=30.0) as client:
+                async with httpx.AsyncClient(timeout=90.0) as client:
                     r = await client.post(
                         f"{oc_url}/v1/chat/completions",
                         headers=headers,
