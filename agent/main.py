@@ -550,8 +550,8 @@ async def entrypoint(ctx: JobContext):
                 async with http_sess.post(
                     f"{oc_url}/v1/chat/completions",
                     headers=headers,
-                    json={"messages": [{"role": "user", "content": task}]},
-                    timeout=aiohttp.ClientTimeout(total=15.0),
+                    json={"messages": [{"role": "user", "content": f"/no_think\n{task}"}]},
+                    timeout=aiohttp.ClientTimeout(total=30.0),
                 ) as resp:
                     if resp.status == 200:
                         data = await resp.json()
