@@ -2066,7 +2066,13 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
         sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
         from shared.persona import ROCKY_SYSTEM_PROMPT, FEW_SHOT_EXAMPLES
         base_prompt = ROCKY_SYSTEM_PROMPT
-        few_shots = FEW_SHOT_EXAMPLES
+        few_shots = []
+        for ex in FEW_SHOT_EXAMPLES:
+            if "role" in ex and "content" in ex:
+                few_shots.append(ex)
+            elif "user" in ex and "assistant" in ex:
+                few_shots.append({"role": "user", "content": ex["user"]})
+                few_shots.append({"role": "assistant", "content": ex["assistant"]})
     except Exception:
         base_prompt = "/no_think\nYou are Rocky, Mani's sharp, witty, informal close friend. Keep replies to 1-3 short sentences with dry wit."
         few_shots = []
