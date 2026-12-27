@@ -217,7 +217,13 @@ class OllamaNativeAdapter(BaseLLMAdapter):
             "stream": False,
             "think": False,
             "keep_alive": "30m",
-            "options": {"temperature": request.temperature, "num_ctx": 2048},
+            "options": {
+                "temperature": request.temperature if request.temperature is not None else 0.8,
+                "top_p": 0.9,
+                "repeat_penalty": 1.12,
+                "num_predict": request.max_tokens or 160,
+                "num_ctx": 2048,
+            },
         }
         if request.max_tokens:
             payload["options"]["num_predict"] = request.max_tokens
@@ -243,7 +249,13 @@ class OllamaNativeAdapter(BaseLLMAdapter):
             "stream": True,
             "think": False,
             "keep_alive": "30m",
-            "options": {"temperature": request.temperature, "num_ctx": 2048},
+            "options": {
+                "temperature": request.temperature if request.temperature is not None else 0.8,
+                "top_p": 0.9,
+                "repeat_penalty": 1.12,
+                "num_predict": request.max_tokens or 160,
+                "num_ctx": 2048,
+            },
         }
         if request.max_tokens:
             payload["options"]["num_predict"] = request.max_tokens

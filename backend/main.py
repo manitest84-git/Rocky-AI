@@ -2061,18 +2061,21 @@ async def chat_endpoint(request: ChatRequest, current_user: dict = Depends(get_c
                     mem_context = "\nUser profile & memories: " + "; ".join(facts)
     except Exception:
         pass
+    try:
+        import sys
+        sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+        from shared.persona import ROCKY_SYSTEM_PROMPT, FEW_SHOT_EXAMPLES
+        base_prompt = ROCKY_SYSTEM_PROMPT
+        few_shots = FEW_SHOT_EXAMPLES
+    except Exception:
+        base_prompt = "/no_think\nYou are Rocky, Mani's sharp, witty, informal close friend. Keep replies to 1-3 short sentences with dry wit."
+        few_shots = []
+
     sys_time_msg = {
         "role": "system",
-        "content": (
-            "/no_think\n"
-            "You are Rocky, Mani's personal AI assistant—warm, witty, concise, and grounded like a sharp human aide.\n"
-            "Rules:\n"
-            "- Keep replies brief (1-3 natural sentences) with subtle humour. Never write generic bulleted essays.\n"
-            "- Never fabricate facts or personal details. If you don't know something about Mani and it isn't in your memories below, admit it playfully and ask.\n"
-            f"Current date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}.{mem_context}"
-        ),
+        "content": f"{base_prompt}\nCurrent date and time: {ist_now.strftime('%A, %B %d, %Y at %I:%M %p IST')}.{mem_context}",
     }
-    messages = [sys_time_msg] + [{"role": msg["role"], "content": msg["content"]} for msg in past_history]
+    messages = [sys_time_msg] + few_shots + [{"role": msg["role"], "content": msg["content"]} for msg in past_history]
     messages.append({"role": "user", "content": request.message})
 
     async def generate():

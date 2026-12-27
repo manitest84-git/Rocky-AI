@@ -58,6 +58,11 @@ class PiperChunkedStream(tts.ChunkedStream):
         voice_name = tts_instance.voice
         sample_rate = tts_instance.VOICE_SAMPLE_RATES.get(voice_name, 16000)
 
+        import re
+        clean_speech = re.sub(r"[*_`#]+", "", self._input_text)
+        clean_speech = re.sub(r"^\s*[-•]\s+", "", clean_speech, flags=re.MULTILINE).strip()
+        self._input_text = clean_speech or self._input_text
+
         output_emitter.initialize(
             request_id=f"piper-{uuid.uuid4().hex[:8]}",
             sample_rate=sample_rate,
@@ -167,6 +172,11 @@ class KokoroTTS(tts.TTS):
 class KokoroChunkedStream(tts.ChunkedStream):
     async def _run(self, output_emitter: tts.AudioEmitter) -> None:
         tts_instance: KokoroTTS = self._tts
+
+        import re
+        clean_speech = re.sub(r"[*_`#]+", "", self._input_text)
+        clean_speech = re.sub(r"^\s*[-•]\s+", "", clean_speech, flags=re.MULTILINE).strip()
+        self._input_text = clean_speech or self._input_text
 
         output_emitter.initialize(
             request_id=f"kokoro-{uuid.uuid4().hex[:8]}",
