@@ -561,13 +561,16 @@ async def entrypoint(ctx: JobContext):
             logger.warning(f"OpenClaw delegation failed: {e}")
         return "I could not reach OpenClaw on your Mac Mini right now, sir."
 
+    is_sarvam = "sarvam" in (voice_llm_cfg.get("model") or "").lower()
+    session_tools = [] if is_sarvam else [add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary, web_search, control_smart_home, delegate_to_openclaw]
+
     session = AgentSession(
         stt=stt_stream,
         llm=llm_instance,
         tts=tts.StreamAdapter(tts=tts_engine) if not isinstance(tts_engine, tts.StreamAdapter) else tts_engine,
         vad=vad,
         turn_handling=turn_handling,
-        tools=[add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary, web_search, control_smart_home, delegate_to_openclaw],
+        tools=session_tools,
     )
 
     # Voice Operation Mode & Hotword Guard State:
