@@ -561,8 +561,8 @@ async def entrypoint(ctx: JobContext):
             logger.warning(f"OpenClaw delegation failed: {e}")
         return "I could not reach OpenClaw on your Mac Mini right now, sir."
 
-    is_sarvam = "sarvam" in (voice_llm_cfg.get("model") or "").lower()
-    session_tools = [] if is_sarvam else [add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary, web_search, control_smart_home, delegate_to_openclaw]
+    no_tools = any(k in (voice_llm_cfg.get("model") or "").lower() for k in ("sarvam", "gemma2"))
+    session_tools = [] if no_tools else [add_to_shopping_list, show_shopping_list, log_financial_transaction, get_daily_summary, web_search, control_smart_home, delegate_to_openclaw]
 
     session = AgentSession(
         stt=stt_stream,
